@@ -9,14 +9,14 @@ import types
 import unittest
 
 PLUGIN_PATH = os.path.abspath(
-    os.path.join(os.path.dirname(__file__), "..", "chat_stats.plugin")
+    os.path.join(os.path.dirname(__file__), "..", "talk_metrics.plugin")
 )
 
 
 def load_plugin_module():
-    os.environ["CHAT_STATS_TEST_MODE"] = "1"
-    loader = importlib.machinery.SourceFileLoader("chat_stats_mod", PLUGIN_PATH)
-    spec = importlib.util.spec_from_loader("chat_stats_mod", loader)
+    os.environ["TALK_METRICS_TEST_MODE"] = "1"
+    loader = importlib.machinery.SourceFileLoader("talk_metrics_mod", PLUGIN_PATH)
+    spec = importlib.util.spec_from_loader("talk_metrics_mod", loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
     return mod
@@ -52,7 +52,7 @@ class FakeList(list):
         return self[idx]
 
 
-class TestChatStatsPlugin(unittest.TestCase):
+class TestTalkMetricsPlugin(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.mod = load_plugin_module()
@@ -74,13 +74,13 @@ class TestChatStatsPlugin(unittest.TestCase):
                     if isinstance(b, ast.Name) and b.id == "BasePlugin":
                         plugin_classes.append(node.name)
 
-        self.assertEqual(found["__id__"], "chat_stats")
-        self.assertEqual(found["__name__"], "Chat Stats")
+        self.assertEqual(found["__id__"], "talk_metrics")
+        self.assertEqual(found["__name__"], "TalkMetrics")
         self.assertEqual(found["__min_version__"], "13.1.1")
         self.assertEqual(found["__app_version__"], ">=13.1.1")
         self.assertEqual(found["__sdk_version__"], ">=1.4.5.0")
         self.assertIsInstance(found["__requirements__"], list)
-        self.assertEqual(plugin_classes, ["ChatStatsPlugin"])
+        self.assertEqual(plugin_classes, ["TalkMetricsPlugin"])
 
     def test_jcolor_signed_32bit_range(self):
         for col in (0xFFFFFFFF, 0xFF3390EC, 0x80000000, 0x00FFFFFF, 0x1F000000):
@@ -266,7 +266,7 @@ class TestChatStatsPlugin(unittest.TestCase):
 
                 # Проверка UI-билдеров на реальной БД без Android
                 install_ui_stubs(self.mod)
-                plugin = self.mod.ChatStatsPlugin()
+                plugin = self.mod.TalkMetricsPlugin()
                 plugin.db = db
                 plugin._selected_dialog_id = 200
                 plugin._selected_dialog_account = 0
@@ -330,7 +330,7 @@ class TestChatStatsPlugin(unittest.TestCase):
                 self.assertEqual(len(db.get_dialog_messages(1, 500)), 1)
 
                 # Проверка пресетов и кастомного Top-N
-                plugin = self.mod.ChatStatsPlugin()
+                plugin = self.mod.TalkMetricsPlugin()
                 fake_settings = {"top_n_preset": 5, "top_n_custom": "999"}
                 plugin.get_setting = lambda k, d=None: fake_settings.get(k, d)
                 self.assertEqual(plugin._get_top_n(), 100)
@@ -726,7 +726,7 @@ class TestChatStatsPlugin(unittest.TestCase):
 
         # 3. Проверяем отсутствие удалённой строки "Детали" и наличие новых настроек в Settings
         install_ui_stubs(self.mod)
-        plugin = self.mod.ChatStatsPlugin()
+        plugin = self.mod.TalkMetricsPlugin()
         with tempfile.TemporaryDirectory() as tmp2:
             db = self.mod.StatsDatabase(os.path.join(tmp2, "ui.db"))
             try:
@@ -776,6 +776,30 @@ class TestChatStatsPlugin(unittest.TestCase):
         takeaway = self.mod.format_dialog_takeaway(st, "30 дней")
         self.assertIn("по объёму слов", takeaway)
         self.assertIn("Стикеров: 1", takeaway)
+
+    def test_legacy_chat_stats_db_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            old_dir = os.path.join(tmp, "chat_stats_data")
+            os.makedirs(old_dir, exist_ok=True)
+            old_db = os.path.join(old_dir, "chat_stats.db")
+            db = self.mod.StatsDatabase(old_db)
+            try:
+                db.upsert_dialog(0, {"dialog_id": 42, "title": "Legacy", "kind": "user", "server_total_count": 3})
+                db.upsert_messages(0, 42, [{"msg_id": 1, "date_ts": 1_765_000_000, "is_out": 1, "char_len": 5, "word_len": 1}])
+            finally:
+                db.close()
+
+            new_path = self.mod.resolve_plugin_db_path(tmp)
+            self.assertEqual(os.path.basename(new_path), "talk_metrics.db")
+            self.assertTrue(os.path.exists(new_path))
+            migrated = self.mod.StatsDatabase(new_path)
+            try:
+                dlg = migrated.get_dialog(0, 42)
+                self.assertIsNotNone(dlg)
+                self.assertEqual(dlg["title"], "Legacy")
+                self.assertEqual(len(migrated.get_dialog_messages(0, 42)), 1)
+            finally:
+                migrated.close()
 
 
 if __name__ == "__main__":
