@@ -76,6 +76,7 @@ class TestTalkMetricsPlugin(unittest.TestCase):
 
         self.assertEqual(found["__id__"], "talk_metrics")
         self.assertEqual(found["__name__"], "TalkMetrics")
+        self.assertEqual(found["__author__"], "@mqzxcsss")
         self.assertEqual(found["__min_version__"], "13.1.1")
         self.assertEqual(found["__app_version__"], ">=13.1.1")
         self.assertEqual(found["__sdk_version__"], ">=1.4.5.0")
