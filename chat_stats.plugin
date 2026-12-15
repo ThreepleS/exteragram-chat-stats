@@ -18,9 +18,10 @@ __description__ = (
     "сообщений в день, активность по часам и дням, форматы медиа."
 )
 __author__ = "@ThreepleS"
-__version__ = "1.0.6"
+__version__ = "1.0.7"
 __icon__ = "exteraPlugins/1"
-__app_version__ = ">=12.5.1"
+__min_version__ = "13.1.1"
+__app_version__ = ">=13.1.1"
 __sdk_version__ = ">=1.4.5.0"
 __requirements__ = []
 

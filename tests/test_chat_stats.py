@@ -76,6 +76,8 @@ class TestChatStatsPlugin(unittest.TestCase):
 
         self.assertEqual(found["__id__"], "chat_stats")
         self.assertEqual(found["__name__"], "Chat Stats")
+        self.assertEqual(found["__min_version__"], "13.1.1")
+        self.assertEqual(found["__app_version__"], ">=13.1.1")
         self.assertEqual(found["__sdk_version__"], ">=1.4.5.0")
         self.assertIsInstance(found["__requirements__"], list)
         self.assertEqual(plugin_classes, ["ChatStatsPlugin"])
